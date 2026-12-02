@@ -1,0 +1,18 @@
+{
+  "name": "MeterRent — Landlord Rent & Electricity Billing",
+  "short_name": "MeterRent",
+  "description": "Snap meter photos, extract flat & kWh readings, calculate rent + electricity bills with pending/advance tracking, and share receipts on WhatsApp.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f6fa",
+  "theme_color": "#0f766e",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
