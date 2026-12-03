@@ -490,7 +490,28 @@
     .list-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px; box-shadow: var(--shadow-xs); }
     .list-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
     .list-card-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 0.81rem; color: var(--text-muted); margin-top: 8px; }
-    .list-card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .list-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .bill-del-icon {
+      margin-left: auto;
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--danger-soft);
+      border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+      color: var(--danger);
+      transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .bill-del-icon:active { transform: scale(0.92); }
+    .bill-del-icon.armed {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 24%, transparent);
+    }
 
     .filter-bar { display: flex; gap: 8px; margin-bottom: 10px; }
     .filter-bar .input, .filter-bar .select { min-height: 40px; font-size: 0.88rem; }
@@ -3036,6 +3057,9 @@
                         <button type="button" class="btn btn-invoice btn-sm" data-receipt-bill="${escapeHtml(b.id)}">Invoice / PDF</button>
                         <button type="button" class="btn btn-whatsapp btn-sm" data-wa-bill="${escapeHtml(b.id)}">${WA_LOGO_SVG} Send</button>
                         ${b.closingBalance > 0 ? `<button type="button" class="btn btn-remind btn-sm" data-remind-bill="${escapeHtml(b.id)}">${WA_LOGO_SVG} Remind</button>` : ""}
+                        <button type="button" class="bill-del-icon" data-del-bill="${escapeHtml(b.id)}" title="Delete bill (tap twice + type DELETE)" aria-label="Delete bill">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                        </button>
                       </div>
                     </article>
                   `;
@@ -3050,6 +3074,28 @@
         listEl.querySelectorAll("[data-wa-bill]").forEach((btn) => btn.addEventListener("click", () => shareBillOnWhatsApp(btn.dataset.waBill)));
         listEl.querySelectorAll("[data-remind-bill]").forEach((btn) => btn.addEventListener("click", () => sendPaymentReminderOnWhatsApp(btn.dataset.remindBill)));
         listEl.querySelectorAll("[data-receipt-bill]").forEach((btn) => btn.addEventListener("click", () => openReceiptModal(btn.dataset.receiptBill)));
+        listEl.querySelectorAll("[data-del-bill]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!btn.classList.contains("armed")) {
+              listEl.querySelectorAll(".bill-del-icon.armed").forEach((other) => {
+                other.classList.remove("armed");
+                if (other._armTimer) clearTimeout(other._armTimer);
+              });
+              btn.classList.add("armed");
+              btn._armTimer = setTimeout(() => btn.classList.remove("armed"), 3500);
+              showToast("Tap the red delete icon again to proceed");
+              return;
+            }
+            btn.classList.remove("armed");
+            if (btn._armTimer) clearTimeout(btn._armTimer);
+            const bill = state.bills.find((x) => x.id === btn.dataset.delBill);
+            if (!bill) return;
+            requestTypedDelete(
+              `Permanently delete the ${fmtMonthLabel(bill.billingMonth, true)} bill for Flat ${bill.flatNo} (${bill.tenantName}) — ${fmtMoney(bill.totalPayable)}?`,
+              () => deleteBillConfirmed(bill.id)
+            );
+          });
+        });
       }
 
       async function deleteBillConfirmed(billId) {
