@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/35767720/README.md)
 # MeterRent — Landlord Rent & Electricity Billing App
 
 A minimal, mobile-first web app (PWA) built for residential landlords to snap electricity meter photos, auto-calculate monthly rent + electricity bills with pending/advance carry-forwards, send A4 invoices & payment slips on WhatsApp, and back up securely to the cloud.
@@ -32,7 +31,7 @@ Many small building landlords still manage monthly billing manually:
 ### 2. One-Time Tenant Profiles & Smart Billing
 - Store **Flat No**, **Name**, **Mobile No**, **Aadhaar No** (masked on cards), **Permanent Address** (kept private, omitted from bills), **Monthly Rent**, **Previous Reading**, and **Custom ₹/unit rate**.
 - **Renameable Fixed / Extra Charges:** Add custom monthly charges per tenant (e.g., *Water Charge*, *Maintenance*, *Parking*). Any charge left empty or `0` is automatically ignored in bills.
-- **Rent Escalation Reminder:** Optional `11 Months` / `12 Months` cycle with `%` increment alerts and 1-tap rent update when due.
+- **Rent Escalation Reminder:** Optional flexible cycles (`3`, `6`, `11`, `12`, `18`, `24`, or any custom number of months) with `%` or fixed `₹` increment alerts and 1-tap rent update when due.
 
 ### 3. Month-Separated Bills, Missing Readings Checklist & Payments
 - **Pending Readings Checklist:** A pill on the **Bills** tab (e.g., `Pending Readings (2/5 Flats left)`) shows which flats haven't been billed for the month with 1-tap `Scan` or `Manual` shortcuts.
