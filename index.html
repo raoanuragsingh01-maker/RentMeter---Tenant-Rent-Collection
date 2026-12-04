@@ -704,6 +704,34 @@
       }
       .no-print { display: none !important; }
     }
+
+    /* App Password Lock Screen */
+    .app-lock-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .app-lock-card {
+      width: min(380px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px 20px;
+      box-shadow: var(--shadow-md);
+      text-align: center;
+    }
+    .app-lock-logo {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      margin: 0 auto 12px;
+      box-shadow: var(--shadow-sm);
+    }
   </style>
 </head>
 <body>
@@ -717,6 +745,9 @@
     </div>
     <div class="header-actions">
       <span class="cloud-pill" id="cloudStatusPill">Local</span>
+      <button type="button" class="icon-btn hidden" id="btnLockApp" title="Lock app" aria-label="Lock app">
+        <svg class="svg-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </button>
       <button type="button" class="icon-btn" id="btnTheme" title="Toggle theme" aria-label="Toggle theme"></button>
     </div>
   </header>
@@ -833,29 +864,32 @@
                 Previous Reading
                 <span id="prevReadingHint" style="font-weight:500;color:var(--text-subtle);"></span>
               </label>
-              <input type="number" step="0.1" min="0" inputmode="decimal" id="billPrevReading" class="input input-lg" required />
+              <input type="number" step="any" min="0" inputmode="decimal" id="billPrevReading" class="input input-lg" required />
             </div>
             <div class="field">
               <label for="billCurrReading">
                 Current Reading *
                 <span id="unitsBadge" class="badge badge-flat">0 units</span>
               </label>
-              <input type="number" step="0.1" min="0" inputmode="decimal" id="billCurrReading" class="input input-lg" placeholder="e.g. 4528" required />
+              <input type="number" step="any" min="0" inputmode="decimal" id="billCurrReading" class="input input-lg" placeholder="e.g. 4528" required />
             </div>
           </div>
 
           <div id="readingMismatchWarn" class="alert alert-danger hidden" style="margin-top:10px;">
             <span>Current reading is lower than previous reading. Verify digits before saving.</span>
           </div>
+          <div id="duplicateBillWarn" class="alert alert-warn hidden" style="margin-top:10px;">
+            <span id="duplicateBillWarnText"></span>
+          </div>
 
           <div class="form-grid two-col" style="margin-top:11px;">
             <div class="field">
               <label for="billRate">Rate (₹/unit)</label>
-              <input type="number" step="0.1" min="0" inputmode="decimal" id="billRate" class="input" required />
+              <input type="number" step="any" min="0" inputmode="decimal" id="billRate" class="input" required />
             </div>
             <div class="field">
               <label for="billRent">Monthly Rent (₹)</label>
-              <input type="number" step="1" min="0" inputmode="decimal" id="billRent" class="input" required />
+              <input type="number" step="any" min="0" inputmode="decimal" id="billRent" class="input" required />
             </div>
           </div>
 
@@ -926,6 +960,12 @@
         <span style="font-size:0.75rem;opacity:0.85;">View checklist →</span>
       </button>
 
+      <!-- Batch Bulk WhatsApp Reminders Pill -->
+      <button type="button" class="missing-pill-btn has-missing hidden" id="btnBulkReminders">
+        <span id="bulkRemindersText">Unpaid Flats</span>
+        <span style="font-size:0.75rem;opacity:0.85;">Remind list →</span>
+      </button>
+
       <div class="card" style="padding:12px;">
         <div class="filter-bar">
           <input type="search" id="billSearch" class="input" placeholder="Search flat or tenant..." />
@@ -973,7 +1013,7 @@
             </div>
             <div class="field">
               <label for="setRate">Default Rate (₹/unit)</label>
-              <input type="number" step="0.1" min="0" inputmode="decimal" id="setRate" class="input" required />
+              <input type="number" step="any" min="0" inputmode="decimal" id="setRate" class="input" required />
             </div>
             <div class="field">
               <label for="setDueDay">Rent Due Day (1-28)</label>
@@ -1095,6 +1135,37 @@
           <button type="button" class="btn btn-soft btn-sm" id="btnSaveOcrSettings">Save OCR Settings</button>
         </div>
       </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">App Password Lock</h2>
+          <span class="badge badge-flat" id="appLockBadge">Off</span>
+        </div>
+        <p style="margin:0 0 10px;color:var(--text-muted);font-size:0.83rem;">
+          Set one common password (no username) to lock the app. Syncs automatically across both phones via Cloud Sync.
+        </p>
+        <form id="appLockSetupForm" class="form-grid">
+          <div class="field hidden" id="appLockCurrentWrap">
+            <label for="appLockCurrentInput">Current Password</label>
+            <input type="password" id="appLockCurrentInput" class="input" placeholder="Enter current password" autocomplete="off" />
+          </div>
+          <div class="form-grid two-col">
+            <div class="field">
+              <label for="appLockNewInput" id="appLockNewLabel">New Password / PIN</label>
+              <input type="password" id="appLockNewInput" class="input" placeholder="At least 4 characters" autocomplete="new-password" />
+            </div>
+            <div class="field">
+              <label for="appLockConfirmInput">Confirm Password</label>
+              <input type="password" id="appLockConfirmInput" class="input" placeholder="Re-enter password" autocomplete="new-password" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button type="submit" class="btn btn-primary btn-sm" id="btnSaveAppLock">Enable Password Lock</button>
+            <button type="button" class="btn btn-soft btn-sm hidden" id="btnLockNowSettings">Lock Now</button>
+            <button type="button" class="btn btn-danger-soft btn-sm hidden" id="btnRemoveAppLock">Remove Lock</button>
+          </div>
+        </form>
+      </div>
     </section>
   </main>
 
@@ -1131,6 +1202,18 @@
     </div>
   </dialog>
 
+  <!-- DIALOG: Bulk WhatsApp Reminder Checklist -->
+  <dialog id="bulkRemindersDialog" aria-labelledby="bulkRemTitle">
+    <div class="dialog-head">
+      <h3 id="bulkRemTitle">Send WhatsApp Reminders</h3>
+      <button type="button" class="icon-btn" data-close-dialog="bulkRemindersDialog" aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-body" id="bulkRemindersBody"></div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-primary btn-sm" data-close-dialog="bulkRemindersDialog">Done</button>
+    </div>
+  </dialog>
+
   <!-- DIALOG: Add / Edit Tenant -->
   <dialog id="tenantDialog" aria-labelledby="tenantDialogTitle">
     <div class="dialog-head">
@@ -1161,19 +1244,25 @@
           </div>
           <div class="field">
             <label for="tRent">Monthly Rent (₹) *</label>
-            <input type="number" step="1" min="0" inputmode="decimal" id="tRent" class="input" placeholder="8500" required />
+            <input type="number" step="any" min="0" inputmode="decimal" id="tRent" class="input" placeholder="8500" required />
           </div>
           <div class="field">
             <label for="tPrevReading">Previous Reading *</label>
-            <input type="number" step="0.1" min="0" inputmode="decimal" id="tPrevReading" class="input" placeholder="4380" required />
+            <input type="number" step="any" min="0" inputmode="decimal" id="tPrevReading" class="input" placeholder="4380" required />
           </div>
           <div class="field">
-            <label for="tBalance">Pending(+) / Adv(-) ₹</label>
-            <input type="number" step="1" inputmode="decimal" id="tBalance" class="input" value="0" />
+            <label for="tBalance">Previous Balance (₹)</label>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <select id="tBalanceType" class="select" style="width:auto;min-width:112px;padding:0 8px;font-weight:650;" aria-label="Balance type">
+                <option value="due">Pending (+)</option>
+                <option value="adv">Advance (-)</option>
+              </select>
+              <input type="number" step="any" min="0" inputmode="decimal" id="tBalance" class="input" value="0" placeholder="0" />
+            </div>
           </div>
           <div class="field">
             <label for="tRateOverride">Custom ₹/unit (opt.)</label>
-            <input type="number" step="0.1" min="0" inputmode="decimal" id="tRateOverride" class="input" placeholder="Default" />
+            <input type="number" step="any" min="0" inputmode="decimal" id="tRateOverride" class="input" placeholder="Default" />
           </div>
           <div class="field">
             <label for="tEntryDate">Date of Entry in Flat *</label>
@@ -1283,7 +1372,7 @@
         <div class="form-grid two-col">
           <div class="field">
             <label for="payAmount">Amount Received (₹) *</label>
-            <input type="number" step="1" min="1" inputmode="decimal" id="payAmount" class="input input-lg" required />
+            <input type="number" step="any" min="1" inputmode="decimal" id="payAmount" class="input input-lg" required />
           </div>
           <div class="field">
             <label for="payDate">Payment Date *</label>
@@ -1335,6 +1424,7 @@
     <div class="dialog-foot" style="flex-wrap:wrap;justify-content:space-between;">
       <div class="btn-row">
         <button type="button" class="btn btn-whatsapp btn-sm" id="btnShareBillPdf"></button>
+        <button type="button" class="btn btn-remind btn-sm" id="btnSaveOpenWaChat"></button>
         <button type="button" class="btn btn-invoice btn-sm" id="btnPrintReceipt">Print / PDF</button>
       </div>
       <button type="button" class="btn btn-primary btn-sm" data-close-dialog="receiptDialog">Done</button>
@@ -1372,6 +1462,24 @@
       <img id="photoDialogImg" alt="Meter reading photo" style="max-width:100%;max-height:70dvh;border-radius:10px;" />
     </div>
   </dialog>
+
+  <div id="appLockScreen" class="app-lock-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="appLockHeading">
+    <div class="app-lock-card">
+      <img src="./icon.svg" alt="MeterRent" class="app-lock-logo" />
+      <h2 id="appLockHeading" style="margin:0 0 4px;font-size:1.15rem;font-weight:800;">MeterRent Locked</h2>
+      <p style="margin:0 0 14px;font-size:0.84rem;color:var(--text-muted);" id="appLockSub">Enter your common app password to continue.</p>
+      <form id="appLockUnlockForm" class="form-grid" style="text-align:left;">
+        <div class="field">
+          <label for="appLockUnlockInput">App Password</label>
+          <input type="password" id="appLockUnlockInput" class="input input-lg" placeholder="Enter password" autocomplete="current-password" required />
+        </div>
+        <div id="appLockErr" class="alert alert-danger hidden" style="padding:8px 10px;">
+          <span>Incorrect password. Try again.</span>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg">Unlock MeterRent</button>
+      </form>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="syncCornerBadge" class="sync-corner-badge" role="status" aria-live="polite"></div>
@@ -1414,6 +1522,7 @@
           cloudPassphrase: "",
           cloudExcludeKyc: true,
           lastCloudSync: "",
+          appLockHash: "",
           theme: "light"
         },
         tenants: [],
@@ -1509,7 +1618,7 @@
       const inrFmt = new Intl.NumberFormat("en-IN", {
         style: "currency",
         currency: "INR",
-        maximumFractionDigits: 2
+        maximumFractionDigits: 0
       });
 
       const inrFmtFixed = new Intl.NumberFormat("en-IN", {
@@ -1521,17 +1630,17 @@
 
       function fmtMoney(n) {
         const num = Number(n) || 0;
-        return inrFmt.format(Math.round(num * 100) / 100);
+        return inrFmt.format(Math.round(num));
       }
 
       function fmtMoneyFixed(n) {
         const num = Number(n) || 0;
-        return inrFmtFixed.format(Math.round(num * 100) / 100);
+        return inrFmtFixed.format(Math.round(num));
       }
 
       function fmtNum(n) {
         const num = Number(n) || 0;
-        return Number.isInteger(num) ? String(num) : num.toFixed(1);
+        return Number.isInteger(num) ? String(num) : String(Math.round(num * 100) / 100);
       }
 
       function escapeHtml(str) {
@@ -1594,8 +1703,8 @@
       }
 
       function getBillNewChargesTotal(bill) {
-        const extraSum = getBillExtraCharges(bill).reduce((s, c) => s + (Number(c.amount) || 0), 0);
-        return Math.round(((Number(bill.electricityAmount) || 0) + (Number(bill.rentAmount) || 0) + extraSum) * 100) / 100;
+        const extraSum = getBillExtraCharges(bill).reduce((s, c) => s + Math.round(Number(c.amount) || 0), 0);
+        return Math.round((Number(bill.electricityAmount) || 0) + (Number(bill.rentAmount) || 0) + extraSum);
       }
 
       // Check if a bill is past the configured due day of its billing month
@@ -1693,7 +1802,7 @@
       }
 
       function balanceBadgeHtml(balance) {
-        const bal = Math.round((Number(balance) || 0) * 100) / 100;
+        const bal = Math.round(Number(balance) || 0);
         if (bal > 0) return `<span class="badge badge-unpaid">Pending ${fmtMoney(bal)}</span>`;
         if (bal < 0) return `<span class="badge badge-advance">Advance ${fmtMoney(Math.abs(bal))}</span>`;
         return `<span class="badge badge-paid">Settled</span>`;
@@ -1789,6 +1898,7 @@
       }
 
       $("btnShareBillPdf").innerHTML = `${PDF_ICON_SVG} Share PDF`;
+      $("btnSaveOpenWaChat").innerHTML = `${WA_LOGO_SVG} Open Chat`;
 
       /* ============================================================
          5. SCAN TAB MODE MANAGEMENT
@@ -2167,7 +2277,7 @@
               if (val >= prev && val <= prev + 5000) score += 60;
               else if (val < prev) score -= 20;
             }
-            candidates.push({ raw: rawNum, val, score });
+            candidates.push({ raw: String(Math.round(val)), val: Math.round(val), score });
           }
         }
 
@@ -2179,7 +2289,7 @@
         return {
           matchedTenant,
           explicitFlat: flatInfo.explicitFlat,
-          bestReading: sorted.length ? sorted[0].val : null,
+          bestReading: sorted.length ? Math.round(sorted[0].val) : null,
           candidates: sorted.slice(0, 6)
         };
       }
@@ -2312,13 +2422,15 @@
         }
         const flatToken = parsed.flatNumber ? normalizeFlatToken(parsed.flatNumber) : "";
         const candidates = [];
-        const mainNum = Number(parsed.meterReading);
+        const mainRaw = Number(parsed.meterReading);
+        const mainNum = Number.isFinite(mainRaw) ? Math.round(mainRaw) : NaN;
         if (Number.isFinite(mainNum) && normalizeFlatToken(String(mainNum)) !== flatToken) {
-          candidates.push({ raw: String(parsed.meterReading), val: mainNum });
+          candidates.push({ raw: String(mainNum), val: mainNum });
         }
         if (Array.isArray(parsed.otherNumbers)) {
           for (const n of parsed.otherNumbers) {
-            const num = Number(n);
+            const rawN = Number(n);
+            const num = Number.isFinite(rawN) ? Math.round(rawN) : NaN;
             if (Number.isFinite(num) && normalizeFlatToken(String(num)) !== flatToken && !candidates.some((c) => c.val === num)) {
               candidates.push({ raw: String(num), val: num });
             }
@@ -2473,7 +2585,7 @@
         row.className = "charge-row";
         row.innerHTML = `
           <input type="text" class="input chg-label" placeholder="Charge name (e.g. Water)" value="${escapeHtml(label)}" />
-          <input type="number" step="1" min="0" inputmode="decimal" class="input chg-amount" placeholder="₹ 0" value="${amount === "" || amount === null ? "" : escapeHtml(amount)}" />
+          <input type="number" step="any" min="0" inputmode="decimal" class="input chg-amount" placeholder="₹ 0" value="${amount === "" || amount === null ? "" : escapeHtml(amount)}" />
           <button type="button" class="charge-del-btn" title="Remove" aria-label="Remove charge">✕</button>
         `;
         row.querySelector(".charge-del-btn").addEventListener("click", () => { row.remove(); if (onChange) onChange(); });
@@ -2490,7 +2602,7 @@
         rows.forEach((row) => {
           const label = row.querySelector(".chg-label").value.trim();
           const rawAmt = row.querySelector(".chg-amount").value.trim();
-          const amount = rawAmt === "" ? "" : Math.max(0, Number(rawAmt) || 0);
+          const amount = rawAmt === "" ? "" : Math.round(Math.max(0, Number(rawAmt) || 0));
           if (!label) return;
           if (!keepEmptyAmounts && (!Number.isFinite(Number(amount)) || Number(amount) <= 0)) return;
           out.push({ id: uid("chg"), label, amount: amount === "" ? "" : amount });
@@ -2545,23 +2657,32 @@
 
       function recalcBillForm() {
         const t = getSelectedBillTenant();
-        const prev = Number($("billPrevReading").value) || 0;
+        const prev = Math.round(Math.max(0, Number($("billPrevReading").value) || 0));
         const currRaw = $("billCurrReading").value;
         const hasCurr = currRaw !== "" && Number.isFinite(Number(currRaw));
-        const curr = hasCurr ? Number(currRaw) : prev;
-        const units = Math.max(0, Math.round((curr - prev) * 100) / 100);
+        const curr = hasCurr ? Math.round(Math.max(0, Number(currRaw))) : prev;
+        const units = Math.max(0, curr - prev);
         const rate = Math.max(0, Number($("billRate").value) || 0);
-        const rent = Math.max(0, Number($("billRent").value) || 0);
+        const rent = Math.round(Math.max(0, Number($("billRent").value) || 0));
         const extraCharges = readChargeRows("billExtraChargesList", false);
-        const extraTotal = extraCharges.reduce((s, c) => s + (Number(c.amount) || 0), 0);
-        const opening = t ? (Number(t.balance) || 0) : 0;
+        const extraTotal = extraCharges.reduce((s, c) => s + Math.round(Number(c.amount) || 0), 0);
+        const opening = Math.round(t ? (Number(t.balance) || 0) : 0);
 
         const isLower = hasCurr && curr < prev;
         $("readingMismatchWarn").classList.toggle("hidden", !isLower);
+
+        const targetMonth = $("billMonth").value || currentMonthStr();
+        const existingBill = t ? state.bills.find((b) => b.tenantId === t.id && b.billingMonth === targetMonth) : null;
+        $("duplicateBillWarn").classList.toggle("hidden", !existingBill);
+        if (existingBill) {
+          $("duplicateBillWarnText").textContent =
+            `Notice: Flat ${t.flatNo} already has a bill for ${fmtMonthLabel(targetMonth, true)} (Invoice #${existingBill.invoiceNo || "?"} • ${fmtMoney(existingBill.totalPayable)}).`;
+        }
+
         $("unitsBadge").textContent = `${fmtNum(units)} units`;
 
-        const elec = Math.round(units * rate * 100) / 100;
-        const total = Math.round((elec + rent + extraTotal + opening) * 100) / 100;
+        const elec = Math.round(units * rate);
+        const total = Math.round(elec + rent + extraTotal + opening);
 
         $("sumUnits").textContent = fmtNum(units);
         $("sumRate").textContent = fmtNum(rate);
@@ -2589,6 +2710,7 @@
       }
 
       $("billTenantSelect").addEventListener("change", onTenantSelectionChanged);
+      $("billMonth").addEventListener("change", recalcBillForm);
       ["billPrevReading", "billCurrReading", "billRate", "billRent"].forEach((id) =>
         $(id).addEventListener("input", recalcBillForm)
       );
@@ -2600,14 +2722,25 @@
         if (!calc.hasCurr) { showToast("Enter current meter reading."); $("billCurrReading").focus(); return; }
         if (calc.isLower) { showToast("Current reading cannot be less than previous reading."); return; }
 
+        const targetMonth = $("billMonth").value || currentMonthStr();
+        const existingSameMonth = state.bills.find(
+          (b) => b.tenantId === calc.t.id && b.billingMonth === targetMonth
+        );
+        if (existingSameMonth) {
+          const proceed = confirm(
+            `Duplicate Bill Warning!\n\nA bill (#${existingSameMonth.invoiceNo || "?"} — ${fmtMoney(existingSameMonth.totalPayable)}) already exists for Flat ${calc.t.flatNo} (${calc.t.name}) in ${fmtMonthLabel(targetMonth, true)}.\n\nSave another bill anyway?`
+          );
+          if (!proceed) return;
+        }
+
         let photoKey = null;
         if (imgState.loadedImg) {
           photoKey = uid("photo");
           await savePhotoThumb(photoKey, getScanDataUrl(480, true));
         }
 
-        const newCharges = Math.round((calc.elec + calc.rent + calc.extraTotal) * 100) / 100;
-        const totalPayable = Math.round((calc.opening + newCharges) * 100) / 100;
+        const newCharges = Math.round(calc.elec + calc.rent + calc.extraTotal);
+        const totalPayable = Math.round(calc.opening + newCharges);
         const nextNum = Math.max(1, Math.round(Number(state.settings.nextInvoiceNo) || (state.bills.length + 1)));
 
         const bill = {
@@ -2626,7 +2759,7 @@
           ratePerUnit: calc.rate,
           electricityAmount: calc.elec,
           rentAmount: calc.rent,
-          extraCharges: calc.extraCharges.map((c) => ({ label: c.label, amount: Number(c.amount) })),
+          extraCharges: calc.extraCharges.map((c) => ({ label: c.label, amount: Math.round(Number(c.amount) || 0) })),
           fixedCharge: calc.extraTotal,
           openingBalance: calc.opening,
           totalPayable,
@@ -2642,7 +2775,7 @@
         state.bills.unshift(bill);
         state.settings.nextInvoiceNo = nextNum + 1;
         calc.t.previousReading = calc.curr;
-        calc.t.balance = Math.round(((Number(calc.t.balance) || 0) + newCharges) * 100) / 100;
+        calc.t.balance = Math.round((Number(calc.t.balance) || 0) + newCharges);
 
         saveState();
         $("billNotes").value = "";
@@ -2657,9 +2790,9 @@
          9. PAYMENTS, WHATSAPP SLIP & 1-TAP REMINDER
          ============================================================ */
       function recalcBillPaymentTotals(bill) {
-        const paid = bill.payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-        bill.amountPaid = Math.round(paid * 100) / 100;
-        bill.closingBalance = Math.round((bill.totalPayable - bill.amountPaid) * 100) / 100;
+        const paid = bill.payments.reduce((sum, p) => sum + Math.round(Number(p.amount) || 0), 0);
+        bill.amountPaid = Math.round(paid);
+        bill.closingBalance = Math.round(bill.totalPayable - bill.amountPaid);
         bill.status = bill.closingBalance <= 0 ? "paid" : (bill.amountPaid > 0 ? "partial" : "unpaid");
       }
 
@@ -2830,8 +2963,8 @@
       function updatePayOutcomePreview() {
         const bill = state.bills.find((b) => b.id === $("payBillId").value);
         if (!bill) return;
-        const amt = Number($("payAmount").value) || 0;
-        const newClosing = Math.round((bill.closingBalance - amt) * 100) / 100;
+        const amt = Math.round(Number($("payAmount").value) || 0);
+        const newClosing = Math.round(bill.closingBalance - amt);
         const el = $("payOutcomePreview");
         el.className = "alert";
         if (amt <= 0) {
@@ -2855,12 +2988,13 @@
         e.preventDefault();
         const bill = state.bills.find((b) => b.id === $("payBillId").value);
         if (!bill) return;
-        const amt = Number($("payAmount").value);
+        const amtRaw = Number($("payAmount").value);
+        const amt = Number.isFinite(amtRaw) ? Math.round(amtRaw) : NaN;
         if (!Number.isFinite(amt) || amt <= 0) { showToast("Enter valid amount."); return; }
 
         const payment = {
           id: uid("pay"),
-          amount: Math.round(amt * 100) / 100,
+          amount: amt,
           date: $("payDate").value || todayStr(),
           mode: $("payMode").value || "Cash",
           note: $("payNote").value.trim()
@@ -2870,7 +3004,7 @@
         recalcBillPaymentTotals(bill);
 
         const tenant = state.tenants.find((t) => t.id === bill.tenantId);
-        if (tenant) tenant.balance = Math.round(((Number(tenant.balance) || 0) - amt) * 100) / 100;
+        if (tenant) tenant.balance = Math.round((Number(tenant.balance) || 0) - amt);
 
         saveState();
         const sendWa = $("paySendWaCheck").checked;
@@ -2890,7 +3024,7 @@
         const removed = bill.payments.splice(idx, 1)[0];
         recalcBillPaymentTotals(bill);
         const tenant = state.tenants.find((t) => t.id === bill.tenantId);
-        if (tenant) tenant.balance = Math.round(((Number(tenant.balance) || 0) + (Number(removed.amount) || 0)) * 100) / 100;
+        if (tenant) tenant.balance = Math.round((Number(tenant.balance) || 0) + Math.round(Number(removed.amount) || 0));
         saveState();
         renderAll();
         openPaymentModal(billId);
@@ -2914,6 +3048,7 @@
       $("billSearch").addEventListener("input", renderBillsList);
       $("billMonthFilter").addEventListener("change", () => {
         renderMissingReadingsPill();
+        renderBulkRemindersPill();
         renderBillsList();
       });
 
@@ -2948,6 +3083,81 @@
           $("missingReadingsText").textContent = `All ${total} Flats Billed for ${monthShort} ✓`;
         }
       }
+
+      function getUnpaidBillsForMonth(ym) {
+        return state.bills
+          .filter((b) => b.billingMonth === ym && b.closingBalance > 0)
+          .sort((a, b) => String(a.flatNo || "").localeCompare(String(b.flatNo || ""), undefined, { numeric: true }));
+      }
+
+      const remindedSessionIds = new Set();
+
+      function renderBulkRemindersPill() {
+        const btn = $("btnBulkReminders");
+        const ym = getTargetChecklistMonth();
+        const unpaid = getUnpaidBillsForMonth(ym);
+        if (unpaid.length === 0) {
+          btn.classList.add("hidden");
+          return;
+        }
+        btn.classList.remove("hidden");
+        const totalDue = unpaid.reduce((s, b) => s + Math.max(0, Number(b.closingBalance) || 0), 0);
+        const anyOverdue = unpaid.some((b) => isBillOverdue(b));
+        const dueDay = Math.min(28, Math.max(1, Number(state.settings.dueDayOfMonth) || 5));
+        const prefix = anyOverdue ? `Overdue (past ${dueDay}th)` : "Unpaid Flats";
+        $("bulkRemindersText").textContent = `${prefix}: ${unpaid.length} flat${unpaid.length > 1 ? "s" : ""} • ${fmtMoney(totalDue)} Due (${fmtMonthLabel(ym)})`;
+      }
+
+      function renderBulkRemindersDialogBody(ym) {
+        const unpaid = getUnpaidBillsForMonth(ym);
+        if (unpaid.length === 0) {
+          $("bulkRemindersBody").innerHTML = `<div class="alert alert-info">No unpaid bills left for ${escapeHtml(fmtMonthLabel(ym, true))}!</div>`;
+          return;
+        }
+        const dueDay = Math.min(28, Math.max(1, Number(state.settings.dueDayOfMonth) || 5));
+        const hintHtml = `
+          <div class="alert alert-warn" style="margin-bottom:10px;">
+            <span>Tap <strong>Remind</strong> down the list one by one to open WhatsApp for each unpaid flat (Due day: ${dueDay}th).</span>
+          </div>`;
+        const rowsHtml = unpaid.map((b) => {
+          const sent = remindedSessionIds.has(b.id);
+          const overdue = isBillOverdue(b);
+          return `
+            <div class="list-card" style="padding:10px 12px;${sent ? "opacity:0.74;" : ""}">
+              <div class="list-card-top" style="align-items:center;">
+                <div>
+                  <span class="badge badge-flat">Flat ${escapeHtml(b.flatNo)}</span>
+                  <strong style="margin-left:5px;">${escapeHtml(b.tenantName)}</strong>
+                  <div class="field-hint">
+                    Due: <strong style="color:var(--danger);">${fmtMoney(b.closingBalance)}</strong>
+                    ${overdue ? ` • <span style="color:var(--danger);font-weight:700;">Overdue</span>` : ""}
+                    ${sent ? ` • <span style="color:var(--primary-text);font-weight:700;">Sent ✓</span>` : ""}
+                  </div>
+                </div>
+                <div class="btn-row">
+                  <button type="button" class="btn ${sent ? "btn-secondary" : "btn-remind"} btn-sm" data-bulk-rem="${escapeHtml(b.id)}">${WA_LOGO_SVG} ${sent ? "Resend" : "Remind"}</button>
+                </div>
+              </div>
+            </div>`;
+        }).join("");
+
+        $("bulkRemindersBody").innerHTML = `${hintHtml}<div class="item-list">${rowsHtml}</div>`;
+        $("bulkRemindersBody").querySelectorAll("[data-bulk-rem]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const billId = btn.dataset.bulkRem;
+            remindedSessionIds.add(billId);
+            renderBulkRemindersDialogBody(ym);
+            sendPaymentReminderOnWhatsApp(billId);
+          });
+        });
+      }
+
+      $("btnBulkReminders").addEventListener("click", () => {
+        const ym = getTargetChecklistMonth();
+        $("bulkRemTitle").textContent = `Remind Unpaid — ${fmtMonthLabel(ym, true)}`;
+        renderBulkRemindersDialogBody(ym);
+        openDialog("bulkRemindersDialog");
+      });
 
       $("btnMissingReadings").addEventListener("click", () => {
         const ym = getTargetChecklistMonth();
@@ -3140,8 +3350,8 @@
         const netImpact = getBillNewChargesTotal(bill) - (Number(bill.amountPaid) || 0);
         const tenant = state.tenants.find((t) => t.id === bill.tenantId);
         if (tenant) {
-          tenant.balance = Math.round(((Number(tenant.balance) || 0) - netImpact) * 100) / 100;
-          if (Number(tenant.previousReading) === Number(bill.currReading)) tenant.previousReading = bill.prevReading;
+          tenant.balance = Math.round((Number(tenant.balance) || 0) - netImpact);
+          if (Math.round(Number(tenant.previousReading)) === Math.round(Number(bill.currReading))) tenant.previousReading = Math.round(Number(bill.prevReading) || 0);
         }
         if (bill.photoKey) await deletePhotoThumb(bill.photoKey);
         state.bills.splice(idx, 1);
@@ -3153,6 +3363,17 @@
       }
 
       let currentReceiptBillId = null;
+      let currentReceiptPdfCache = null;
+
+      function loadImageElement(src) {
+        return new Promise((resolve) => {
+          if (!src) { resolve(null); return; }
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      }
 
       function wrapCanvasLines(ctx, text, maxW) {
         const words = String(text || "").split(/\s+/).filter(Boolean);
@@ -3171,8 +3392,8 @@
         return lines;
       }
 
-      // Unified A4 (200 DPI: 1654x2339) invoice renderer — used identically for Shared PDF and Printout
-      function renderInvoiceA4Canvas(bill) {
+      // Unified A4 (200 DPI: 1654x2339) invoice renderer — includes meter reading photo for PDF & Printout
+      function renderInvoiceA4Canvas(bill, meterPhotoImg = null) {
         const senderName = state.settings.buildingName || state.settings.landlordName || "Landlord";
         const senderSub = state.settings.landlordName && state.settings.buildingName ? state.settings.landlordName : "";
         const invNum = bill.invoiceNo || (bill.invoiceSeq ? String(bill.invoiceSeq) : "1");
@@ -3335,6 +3556,31 @@
             ctx.fillText(`${fmtDateLabel(p.date)} — ${fmtMoney(p.amount)} (${p.mode}${p.note ? ", " + p.note : ""})`, M, py);
             py += 34;
           });
+          py += 16;
+        }
+        if (meterPhotoImg && py + 120 < H - M) {
+          const maxPhotoW = 580;
+          const maxPhotoH = Math.max(140, Math.min(460, H - M - py - 56));
+          const scale = Math.min(maxPhotoW / meterPhotoImg.width, maxPhotoH / meterPhotoImg.height, 1);
+          const drawW = Math.round(meterPhotoImg.width * scale);
+          const drawH = Math.round(meterPhotoImg.height * scale);
+          if (drawW > 40 && drawH > 40) {
+            ctx.fillStyle = "#1f2937";
+            ctx.font = "700 27px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+            ctx.fillText("Meter Reading Photo:", M, py);
+            py += 20;
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(M, py, drawW, drawH, 14);
+            ctx.clip();
+            ctx.drawImage(meterPhotoImg, M, py, drawW, drawH);
+            ctx.restore();
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(M, py, drawW, drawH, 14);
+            ctx.stroke();
+          }
         }
 
         const totX = W - M - 600;
@@ -3419,30 +3665,63 @@
         return new Blob(chunks, { type: "application/pdf" });
       }
 
-      async function shareBillAsPdf(billId) {
-        const bill = state.bills.find((b) => b.id === billId);
-        if (!bill) return;
+      async function getBillPdfBundle(bill) {
+        if (currentReceiptPdfCache && currentReceiptPdfCache.billId === bill.id) {
+          return currentReceiptPdfCache;
+        }
         const invNum = bill.invoiceNo || (bill.invoiceSeq ? String(bill.invoiceSeq) : "1");
-        const canvas = renderInvoiceA4Canvas(bill);
+        const thumbUrl = bill.photoKey ? await getPhotoThumb(bill.photoKey) : null;
+        const meterImg = await loadImageElement(thumbUrl);
+        const canvas = renderInvoiceA4Canvas(bill, meterImg);
         const pdfBlob = canvasToPdfBlob(canvas);
         const fileName = `Invoice-${invNum}-Flat${bill.flatNo}.pdf`;
-        const file = new File([pdfBlob], fileName, { type: "application/pdf" });
+        return { billId: bill.id, invNum, fileName, pdfBlob, dataUrl: canvas.toDataURL("image/jpeg", 0.94) };
+      }
 
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({ title: `Invoice #${invNum}`, text: `Invoice PDF for Flat ${bill.flatNo}`, files: [file] });
-            return;
-          } catch (err) {
-            if (err.name === "AbortError") return;
-          }
-        }
+      function triggerPdfDownload(pdfBlob, fileName) {
         const url = URL.createObjectURL(pdfBlob);
         const a = document.createElement("a");
         a.href = url;
         a.download = fileName;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      async function shareBillAsPdf(billId) {
+        const bill = state.bills.find((b) => b.id === billId);
+        if (!bill) return;
+        const bundle = (currentReceiptPdfCache && currentReceiptPdfCache.billId === bill.id)
+          ? currentReceiptPdfCache
+          : await getBillPdfBundle(bill);
+        const file = new File([bundle.pdfBlob], bundle.fileName, { type: "application/pdf" });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ title: `Invoice #${bundle.invNum}`, text: `Invoice PDF for Flat ${bill.flatNo}`, files: [file] });
+            return;
+          } catch (err) {
+            if (err.name === "AbortError") return;
+          }
+        }
+        triggerPdfDownload(bundle.pdfBlob, bundle.fileName);
         showToast("Invoice PDF downloaded!");
+      }
+
+      async function savePdfAndOpenTenantChat(billId) {
+        const bill = state.bills.find((b) => b.id === billId);
+        if (!bill) return;
+        const bundle = (currentReceiptPdfCache && currentReceiptPdfCache.billId === bill.id)
+          ? currentReceiptPdfCache
+          : await getBillPdfBundle(bill);
+        triggerPdfDownload(bundle.pdfBlob, bundle.fileName);
+        const tenant = state.tenants.find((t) => t.id === bill.tenantId);
+        const mobile = cleanMobile(tenant ? tenant.mobile : bill.tenantMobile);
+        const balTxt = bill.closingBalance > 0
+          ? `Balance Due: ${fmtMoneyFixed(bill.closingBalance)}`
+          : "Status: Paid";
+        const shortCaption = `Invoice #${bundle.invNum} • Flat ${bill.flatNo} (${fmtMonthLabel(bill.billingMonth, true)}) — ${balTxt}`;
+        showToast(`PDF saved! Tap 📎 Document in Flat ${bill.flatNo} chat to attach.`);
+        openWhatsAppUrl(mobile, shortCaption);
       }
 
       async function openReceiptModal(billId) {
@@ -3585,14 +3864,24 @@
           );
         });
 
-        // Populate dedicated A4 print container using the exact same A4 PDF image
+        // Populate dedicated A4 print container using the exact same A4 PDF image (with meter photo)
+        const meterImg = await loadImageElement(thumbUrl);
+        const a4Canvas = renderInvoiceA4Canvas(bill, meterImg);
+        const a4DataUrl = a4Canvas.toDataURL("image/jpeg", 0.94);
+        currentReceiptPdfCache = {
+          billId: bill.id,
+          invNum,
+          fileName: `Invoice-${invNum}-Flat${bill.flatNo}.pdf`,
+          pdfBlob: canvasToPdfBlob(a4Canvas),
+          dataUrl: a4DataUrl
+        };
+
         const printArea = $("printArea");
         if (printArea) {
-          const a4Canvas = renderInvoiceA4Canvas(bill);
           printArea.innerHTML = "";
           const img = document.createElement("img");
           img.className = "print-pdf-page";
-          img.src = a4Canvas.toDataURL("image/jpeg", 0.94);
+          img.src = a4DataUrl;
           img.alt = `Invoice #${invNum} PDF`;
           printArea.appendChild(img);
         }
@@ -3601,6 +3890,7 @@
       }
 
       $("btnShareBillPdf").addEventListener("click", () => currentReceiptBillId && shareBillAsPdf(currentReceiptBillId));
+      $("btnSaveOpenWaChat").addEventListener("click", () => currentReceiptBillId && savePdfAndOpenTenantChat(currentReceiptBillId));
       $("btnPrintReceipt").addEventListener("click", () => window.print());
 
       /* ============================================================
@@ -3678,7 +3968,9 @@
         $("tAadhaar").value = tenant && tenant.aadhaar ? fmtAadhaar(tenant.aadhaar) : "";
         $("tRent").value = tenant ? tenant.rent : "";
         $("tPrevReading").value = tenant ? tenant.previousReading : "";
-        $("tBalance").value = tenant ? (tenant.balance || 0) : 0;
+        const rawBal = Number(tenant?.balance) || 0;
+        $("tBalanceType").value = rawBal < 0 ? "adv" : "due";
+        $("tBalance").value = Math.abs(rawBal);
         $("tRateOverride").value = tenant && tenant.rateOverride != null ? tenant.rateOverride : "";
         const defaultEntry = tenant?.entryDate || tenant?.rentStartDate || todayStr();
         $("tEntryDate").value = defaultEntry;
@@ -3740,9 +4032,10 @@
         const name = $("tName").value.trim();
         const mobile = cleanMobile($("tMobile").value);
         const aadhaar = $("tAadhaar").value.replace(/\D/g, "");
-        const rent = Number($("tRent").value);
-        const previousReading = Number($("tPrevReading").value);
-        const balance = Number($("tBalance").value) || 0;
+        const rent = Math.round(Number($("tRent").value));
+        const previousReading = Math.round(Number($("tPrevReading").value));
+        const balAbs = Math.round(Math.abs(Number($("tBalance").value) || 0));
+        const balance = balAbs === 0 ? 0 : ($("tBalanceType").value === "adv" ? -balAbs : balAbs);
         const rateRaw = $("tRateOverride").value.trim();
         const rateOverride = rateRaw === "" ? null : Number(rateRaw);
         const entryDate = $("tEntryDate").value || todayStr();
@@ -4169,6 +4462,17 @@
         return apiMsg ? `Gist sync failed (${status}): ${apiMsg}` : `Gist sync failed (${status})`;
       }
 
+      let isCloudPulling = false;
+      let lastCloudCheckMs = 0;
+
+      function isUserEditingInProgress() {
+        const openDlg = document.querySelector("dialog[open]");
+        if (openDlg) return true;
+        const formVisible = !$("billFormCard").classList.contains("hidden");
+        const hasTypedReading = ($("billCurrReading").value || "").trim() !== "";
+        return formVisible && (Boolean(imgState.loadedImg) || hasTypedReading);
+      }
+
       async function autoCloudSync(eventType = "manual", bill = null) {
         const mode = state.settings.cloudMode || "none";
         if (mode === "none") return;
@@ -4211,6 +4515,30 @@
                 $("setGistId").value = gistId;
               }
             }
+            // 2-Phone Safety: check if the other phone uploaded newer data before overwriting
+            if (gistId && state.settings.lastCloudSync) {
+              try {
+                const headResp = await fetch(`https://api.github.com/gists/${gistId}`, {
+                  headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json" }
+                });
+                if (headResp.ok) {
+                  const headData = await headResp.json();
+                  const remoteTime = Date.parse(headData?.updated_at || "") || 0;
+                  const localTime = Date.parse(state.settings.lastCloudSync || "") || 0;
+                  if (remoteTime > localTime + 2000) {
+                    const overwrite = confirm(
+                      `2-Phone Sync Warning!\n\nAnother phone synced newer data at ${new Date(headData.updated_at).toLocaleString("en-IN")}.\n\nTap OK to overwrite cloud with THIS phone's data, or Cancel to keep cloud intact and pull updates first.`
+                    );
+                    if (!overwrite) {
+                      pill.textContent = "Sync Paused";
+                      showSyncCornerBadge("Newer data on cloud — pull first", true);
+                      return;
+                    }
+                  }
+                }
+              } catch { /* ignore precheck network hiccup */ }
+            }
+
             const url = gistId ? `https://api.github.com/gists/${gistId}` : "https://api.github.com/gists";
             const resp = await fetch(url, {
               method: gistId ? "PATCH" : "POST",
@@ -4249,12 +4577,15 @@
       }
 
       async function pullFromGist(silent = false) {
+        if (isCloudPulling) return;
         const token = (state.settings.gistToken || "").replace(/^Bearer\s+/i, "").replace(/\s+/g, "");
         let gistId = (state.settings.gistId || "").trim();
         if (!token) {
           if (!silent) showToast("Enter GitHub Token first.");
           return;
         }
+        isCloudPulling = true;
+        lastCloudCheckMs = Date.now();
         try {
           if (!gistId) {
             gistId = await findMeterRentGistId(token);
@@ -4279,6 +4610,11 @@
           const cloudTime = Date.parse(data?.updated_at || "") || 0;
           const localTime = Date.parse(state.settings.lastCloudSync || "") || 0;
           if (silent && localTime && cloudTime && cloudTime <= localTime) return;
+
+          if (silent && isUserEditingInProgress()) {
+            showSyncCornerBadge("Cloud updated on other phone", false);
+            return;
+          }
 
           const raw = data?.files?.["meterrent-backup.json"]?.content;
           if (!raw) throw new Error("Backup file not found in Gist.");
@@ -4314,6 +4650,7 @@
             };
           });
 
+          const hadAppLock = Boolean(state.settings.appLockHash);
           state = {
             settings: {
               ...state.settings,
@@ -4328,10 +4665,14 @@
           };
           saveState();
           renderAll();
+          if (isAppLocked) showAppLockOverlay(Boolean(state.settings.appLockHash));
           if (silent) showSyncCornerBadge("Updated from cloud", false);
+          else if (!hadAppLock && state.settings.appLockHash) showToast("Restored + synced common App Password!");
           else showToast("Restored from cloud Gist!");
         } catch (err) {
           if (!silent) showToast(err.message || "Could not pull from cloud.");
+        } finally {
+          isCloudPulling = false;
         }
       }
 
@@ -4443,7 +4784,121 @@
         $("setCloudExcludeKyc").checked = state.settings.cloudExcludeKyc !== false;
         updateCloudUiVisibility();
         renderCloudStatus();
+        renderAppLockSettings();
       }
+
+      /* ============================================================
+         APP PASSWORD LOCK (COMMON & SYNCED ACROSS DEVICES)
+         ============================================================ */
+      async function hashAppPassword(pwd, saltHex = "") {
+        let salt = saltHex;
+        if (!salt) {
+          const rnd = new Uint8Array(8);
+          if (crypto?.getRandomValues) crypto.getRandomValues(rnd);
+          else for (let i = 0; i < 8; i++) rnd[i] = Math.floor(Math.random() * 256);
+          salt = Array.from(rnd, (b) => b.toString(16).padStart(2, "0")).join("");
+        }
+        const input = `${salt}:${pwd}`;
+        let digestHex = "";
+        if (crypto?.subtle) {
+          const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+          digestHex = Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+        } else {
+          let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+          for (let i = 0; i < input.length; i++) {
+            h1 ^= input.charCodeAt(i); h1 = Math.imul(h1, 0x01000193);
+            h2 ^= input.charCodeAt(i); h2 = Math.imul(h2, 0x85ebca6b);
+          }
+          digestHex = "fb_" + (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+        }
+        return `${salt}:${digestHex}`;
+      }
+
+      async function verifyAppPassword(pwd, storedHash) {
+        if (!storedHash) return true;
+        const [salt] = String(storedHash).split(":");
+        if (!salt) return false;
+        return (await hashAppPassword(pwd, salt)) === storedHash;
+      }
+
+      let isAppLocked = false;
+      function showAppLockOverlay(locked) {
+        isAppLocked = locked && Boolean(state.settings.appLockHash);
+        $("appLockScreen").classList.toggle("hidden", !isAppLocked);
+        if (isAppLocked) {
+          $("appLockUnlockInput").value = "";
+          $("appLockErr").classList.add("hidden");
+          setTimeout(() => $("appLockUnlockInput").focus(), 40);
+        }
+      }
+
+      function renderAppLockSettings() {
+        const hasLock = Boolean(state.settings.appLockHash);
+        $("appLockBadge").textContent = hasLock ? "Protected" : "Off";
+        $("appLockBadge").className = hasLock ? "badge badge-paid" : "badge badge-flat";
+        $("appLockCurrentWrap").classList.toggle("hidden", !hasLock);
+        $("appLockNewLabel").textContent = hasLock ? "New Password / PIN" : "Password / PIN";
+        $("btnSaveAppLock").textContent = hasLock ? "Update Password" : "Enable Password Lock";
+        $("btnLockNowSettings").classList.toggle("hidden", !hasLock);
+        $("btnRemoveAppLock").classList.toggle("hidden", !hasLock);
+        $("btnLockApp").classList.toggle("hidden", !hasLock);
+      }
+
+      $("btnLockApp").addEventListener("click", () => showAppLockOverlay(true));
+      $("btnLockNowSettings").addEventListener("click", () => showAppLockOverlay(true));
+
+      $("appLockUnlockForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const entered = $("appLockUnlockInput").value;
+        const ok = await verifyAppPassword(entered, state.settings.appLockHash);
+        if (!ok) {
+          $("appLockErr").classList.remove("hidden");
+          $("appLockUnlockInput").select();
+          return;
+        }
+        showAppLockOverlay(false);
+        renderAll();
+      });
+
+      $("appLockSetupForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const hasLock = Boolean(state.settings.appLockHash);
+        if (hasLock) {
+          const curOk = await verifyAppPassword($("appLockCurrentInput").value, state.settings.appLockHash);
+          if (!curOk) { showToast("Current password is incorrect."); return; }
+        }
+        const nextPwd = $("appLockNewInput").value;
+        const confirmPwd = $("appLockConfirmInput").value;
+        if (nextPwd.length < 4) { showToast("Password must be at least 4 characters."); return; }
+        if (nextPwd !== confirmPwd) { showToast("Passwords do not match."); return; }
+
+        state.settings.appLockHash = await hashAppPassword(nextPwd);
+        saveState();
+        $("appLockCurrentInput").value = "";
+        $("appLockNewInput").value = "";
+        $("appLockConfirmInput").value = "";
+        renderAppLockSettings();
+        showToast("Common App Password saved!");
+        autoCloudSync("app_lock_updated");
+      });
+
+      $("btnRemoveAppLock").addEventListener("click", async () => {
+        if (!state.settings.appLockHash) return;
+        const curOk = await verifyAppPassword($("appLockCurrentInput").value, state.settings.appLockHash);
+        if (!curOk) {
+          showToast("Enter your current password above first to remove lock.");
+          $("appLockCurrentInput").focus();
+          return;
+        }
+        state.settings.appLockHash = "";
+        saveState();
+        $("appLockCurrentInput").value = "";
+        $("appLockNewInput").value = "";
+        $("appLockConfirmInput").value = "";
+        renderAppLockSettings();
+        showToast("App Password removed.");
+        autoCloudSync("app_lock_removed");
+      });
 
       function renderCloudStatus() {
         const mode = state.settings.cloudMode || "none";
@@ -4607,6 +5062,7 @@
         populateTenantSelect();
         populateMonthFilter();
         renderMissingReadingsPill();
+        renderBulkRemindersPill();
         renderBillsList();
         renderTenantsList();
         populateSettingsForm();
@@ -4616,6 +5072,26 @@
       $("billDate").value = todayStr();
       setScanMode("landing");
       renderAll();
+      if (state.settings.appLockHash) showAppLockOverlay(true);
+
+      // 2-Phone Auto Sync on app resume + 5-min background auto-lock
+      let hiddenAtMs = 0;
+      function handleAppResume() {
+        if (hiddenAtMs && state.settings.appLockHash && (Date.now() - hiddenAtMs > 5 * 60 * 1000)) {
+          showAppLockOverlay(true);
+        }
+        hiddenAtMs = 0;
+        if (state.settings.cloudMode === "gist" && state.settings.gistToken && state.settings.gistId) {
+          if (Date.now() - lastCloudCheckMs > 8000) pullFromGist(true);
+        }
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") hiddenAtMs = Date.now();
+        else if (document.visibilityState === "visible") handleAppResume();
+      });
+      window.addEventListener("focus", () => {
+        if (document.visibilityState === "visible") handleAppResume();
+      });
 
       if (state.settings.cloudMode === "gist" && state.settings.gistToken && state.settings.gistId) {
         pullFromGist(true);
